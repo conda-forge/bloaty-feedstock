@@ -1,0 +1,72 @@
+From 0538f32de65e2e7ff5ad7d4e191eced1a0b6763e Mon Sep 17 00:00:00 2001
+From: Pavel Zwerschke <pavelzw@gmail.com>
+Date: Tue, 29 Dec 2026 00:16:16 +0100
+Subject: [PATCH] Support system dependencies with MSVC
+
+Upstream only looks for system libraries through pkg-config on UNIX/MinGW and
+always builds the bundled copies with MSVC. Look for CMake config packages
+there instead, and don't override a user-provided CMAKE_MSVC_RUNTIME_LIBRARY,
+as system DLLs require the dynamic runtime.
+---
+ CMakeLists.txt | 38 +++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 37 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9c93546..a61d286 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -69,6 +69,40 @@ if(UNIX OR MINGW)
+       pkg_search_module(PROTOBUF IMPORTED_TARGET protobuf)
+     endif()
+   endif()
++elseif(MSVC)
++  # pkg-config is not commonly usable with MSVC, so look for CMake packages and
++  # expose them under the target names pkg_search_module() would have created.
++  macro(bloaty_find_config_package PREFIX PACKAGE TARGET)
++    find_package(${PACKAGE} CONFIG)
++    if(TARGET ${TARGET})
++      add_library(PkgConfig::${PREFIX} INTERFACE IMPORTED)
++      target_link_libraries(PkgConfig::${PREFIX} INTERFACE ${TARGET})
++      set(${PREFIX}_FOUND TRUE)
++    else()
++      set(${PREFIX}_FOUND FALSE)
++    endif()
++  endmacro()
++  if(BLOATY_PREFER_SYSTEM_ZSTD)
++    bloaty_find_config_package(ZSTD zstd zstd::libzstd)
++  endif()
++  if(BLOATY_ENABLE_RE2 AND BLOATY_PREFER_SYSTEM_RE2)
++    bloaty_find_config_package(RE2 re2 re2::re2)
++  endif()
++  if(BLOATY_PREFER_SYSTEM_CAPSTONE)
++    # Capstone's CMake package also requires cstool, which is often packaged
++    # separately, so look for the library directly.
++    find_path(CAPSTONE_INCLUDE_DIR capstone/capstone.h)
++    find_library(CAPSTONE_LIBRARY capstone)
++    if(CAPSTONE_INCLUDE_DIR AND CAPSTONE_LIBRARY)
++      add_library(PkgConfig::CAPSTONE INTERFACE IMPORTED)
++      target_link_libraries(PkgConfig::CAPSTONE INTERFACE "${CAPSTONE_LIBRARY}")
++      set(CAPSTONE_INCLUDE_DIRS "${CAPSTONE_INCLUDE_DIR}")
++      set(CAPSTONE_FOUND TRUE)
++    endif()
++  endif()
++  if(NOT BLOATY_LIB_FUZZING_ENGINE AND BLOATY_PREFER_SYSTEM_PROTOBUF)
++    bloaty_find_config_package(PROTOBUF protobuf protobuf::libprotobuf)
++  endif()
+ endif()
+ 
+ if(BLOATY_ENABLE_RE2)
+@@ -116,7 +150,9 @@ endif()
+ 
+ # Set MSVC runtime and intra-project parallelism before adding third-party libraries.
+ if(MSVC)
+-  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
++  if(NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
++    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
++  endif()
+   if(CMAKE_GENERATOR MATCHES "Visual Studio")
+     add_compile_options(/MP)
+   endif()
+-- 
+2.56.1
+

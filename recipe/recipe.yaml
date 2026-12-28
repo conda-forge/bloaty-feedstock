@@ -1,28 +1,31 @@
 schema_version: 1
 
 context:
-  version: "1.1"
+  # There has been no upstream release since 1.1 (2020). MSVC and PE/COFF support
+  # are only available on the main branch.
+  commit: fc6fbfaba8c187d3d476a8eb99b484f5c6daf4ec
+  version: "1.1.post20261218"
+  # Keep in sync with the third_party/capstone submodule
+  capstone_version: "5.0.9"
 
 package:
   name: bloaty
   version: ${{ version }}
 
 source:
-  - url: https://github.com/google/bloaty/archive/refs/tags/v${{ version }}.tar.gz
-    sha256: 682640678a748d043eea65df48831f807d39a1e761eacc461c756256f7ec6a26
+  - url: https://github.com/google/bloaty/archive/${{ commit }}.tar.gz
+    sha256: 0f6a93ab598b04f7a1b0ae62cc6b2c63140440ab521c80548aec93d2d70c164e
     patches:
-      - 0001-Don-t-force-C-11.patch
-      - 0001-Add-missing-stdexcept-include.patch
-  - url: https://github.com/abseil/abseil-cpp/archive/1948f6f967e34db9793cfa8b4bcbaf370d039fd8.tar.gz
-    sha256: 4818d1b3f23787cb818da365ad65951b17a0fcb51c41c906056da1d002a4f7f2
-    target_directory: third_party/abseil-cpp
-  - url: https://github.com/nico/demumble/archive/01098eab821b33bd31b9778aea38565cd796aa85.tar.gz
-    sha256: 1d193dbd50d614a6ab65fdb6fad5240f0092024bb8aac4c75c52311c6ce49635
-    target_directory: third_party/demumble
+      - 0001-Support-system-dependencies-with-MSVC.patch
+  # libcapstone is not available for win-arm64 yet, link the bundled version statically
+  - if: win and arm64
+    then:
+      url: https://github.com/capstone-engine/capstone/archive/refs/tags/${{ capstone_version }}.tar.gz
+      sha256: 0619da31af08152600af95c481527ef6d756c0a8404fca7544a4fdf6dfc2c0f9
+      target_directory: third_party/capstone
 
 build:
-  number: 11
-  skip: win
+  number: 0
 
 requirements:
   build:
@@ -31,23 +34,39 @@ requirements:
     - ${{ compiler('cxx') }}
     - cmake
     - ninja
-    - pkgconf
+    - if: unix
+      then: pkgconf
   host:
-    - libprotobuf 3.21.*
+    - libabseil
+    - libprotobuf
     - re2
-    - libcapstone
+    - zlib
+    - zstd
+    - if: not (win and arm64)
+      then: libcapstone
 
 tests:
   - script:
       - bloaty --help
+      # symbols are not supported for PE files
+      - if: win
+        then: bloaty -d segments,sections %LIBRARY_BIN%\bloaty.exe
+        else: bloaty -d sections,symbols $PREFIX/bin/bloaty
 
 about:
   summary: a size profiler for binaries
-  license: Apache-2.0
+  license: Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC
   license_file:
     - LICENSE
-    - third_party/abseil-cpp/LICENSE
-    - third_party/demumble/LICENSE
+    - third_party/darwin_xnu_macho/LICENSE
+    - third_party/demangle/LICENSE.llvm
+    - third_party/demangle/LICENSE.swift
+    - third_party/freebsd_elf/LICENSE
+    - third_party/lief_pe/LICENSE
+    - if: win and arm64
+      then:
+        - third_party/capstone/LICENSE.TXT
+        - third_party/capstone/LICENSE_LLVM.TXT
   homepage: https://github.com/google/bloaty
 
 extra:

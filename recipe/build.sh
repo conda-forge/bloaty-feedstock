@@ -2,7 +2,7 @@
 
 set -euxo pipefail
 
-mkdir -p build
-pushd build
-cmake $CMAKE_ARGS -GNinja -DCMAKE_CXX_STANDARD=17 ..
-ninja install
+cmake -S . -B build -GNinja $CMAKE_ARGS \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF
+cmake --build build --target install
