@@ -3,9 +3,22 @@ About bloaty-feedstock
 
 Feedstock license: [BSD-3-Clause](https://github.com/conda-forge/bloaty-feedstock/blob/main/LICENSE.txt)
 
+
+About bloaty
+------------
+
 Home: https://github.com/google/bloaty
 
-Package license: Apache-2.0
+Package license: Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC
+
+Summary: a size profiler for binaries
+
+About bloaty
+------------
+
+Home: https://github.com/google/bloaty
+
+Package license: Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC
 
 Summary: a size profiler for binaries
 
