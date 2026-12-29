@@ -1,0 +1,3 @@
+# libprotobuf 7.35.1 for win-arm64 is only available for this libabseil version
+libabseil:
+  - 20260817  # [win and arm64]
